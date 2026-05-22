@@ -35,7 +35,7 @@ def make_disk_data(twist=2, sizepara=41):
     return put, output, colors
 
 
-def make_Hwangdisk_data(twist=2, sizepara=41):
+def make_hwangdisk_data(twist=2, sizepara=41):
     x1 = np.array([[0]])
     y1 = np.array([[0]])
     x2 = np.array([[0]])
