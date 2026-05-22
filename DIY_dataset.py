@@ -9,7 +9,7 @@ torch.set_default_dtype(torch.float64)  # 精度默认为double类型
 
 class version_info(version_register):
     def __init__(self):
-        super().__init__(timeversion='260508-15:00')
+        super().__init__(timeversion='260522-22:30')
 
 
 def make_disk_data(twist=2, sizepara=41):
@@ -28,6 +28,47 @@ def make_disk_data(twist=2, sizepara=41):
                 x2 = np.concatenate((x2, np.array([[r * np.cos(twist * theta)]])), axis=0)
                 y2 = np.concatenate((y2, np.array([[r * np.sin(twist * theta)]])), axis=0)
                 colors = np.concatenate((colors, np.array([[r]])), axis=0)
+
+    put = torch.tensor(np.concatenate((x1, y1), axis=1), dtype=torch.float64)
+    output = torch.tensor(np.concatenate((x2, y2), axis=1), dtype=torch.float64)
+    print('数据集已生成，扭转次数为%d' % twist)
+    return put, output, colors
+
+
+def make_Hwangdisk_data(twist=2, sizepara=41):
+    x1 = np.array([[0]])
+    y1 = np.array([[0]])
+    x2 = np.array([[0]])
+    y2 = np.array([[0]])
+    colors = np.array([[0]])
+
+    def f_linear(x):
+        if 0 <= x[1] <= x[0]:
+            return np.array([[1, -1],[0, 2]]) @ x
+
+        elif 0 <= x[0] <= x[1]:
+            return np.array([[1, -1], [2, 0]]) @ x
+
+        elif x[0] <= 0 and 0 <= x[1]:
+            return -f_linear(np.array([x[1], -x[0]]))
+
+        elif x[1] <= 0:
+            return f_linear(np.array([-x[0], -x[1]]))
+
+        return None
+
+    for x0 in list(np.linspace(-2, 2, sizepara)):
+        for y0 in list(np.linspace(-2, 2, sizepara)):
+            r = np.sqrt(np.abs(x0) + np.abs(y0))
+            np_vector_in = np.array([[x0], [y0]])
+            np_vector_out = f_linear(np_vector_in)
+
+            x1 = np.concatenate((x1, np.array([[x0]])), axis=0)
+            y1 = np.concatenate((y1, np.array([[y0]])), axis=0)
+            x2 = np.concatenate((x2, np.array([np_vector_out[0]])), axis=0)
+            y2 = np.concatenate((y2, np.array([np_vector_out[1]])), axis=0)
+            colors = np.concatenate((colors, np.array([[r]])), axis=0)
+
 
     put = torch.tensor(np.concatenate((x1, y1), axis=1), dtype=torch.float64)
     output = torch.tensor(np.concatenate((x2, y2), axis=1), dtype=torch.float64)
