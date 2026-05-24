@@ -70,8 +70,9 @@ def make_hwangdisk_data(twist=2, sizepara=41):
             colors = np.concatenate((colors, np.array([[r]])), axis=0)
 
 
-    put = torch.tensor(np.concatenate((x1, y1), axis=1), dtype=torch.float64)
-    output = torch.tensor(np.concatenate((x2, y2), axis=1), dtype=torch.float64)
+    put = torch.tensor(np.concatenate((x1, y1), axis=1), dtype=torch.float64)[1:, :]
+    output = torch.tensor(np.concatenate((x2, y2), axis=1), dtype=torch.float64)[1:, ]
+    colors = colors[1:]
     print('数据集已生成，扭转次数为%d' % twist)
     return put, output, colors
 
