@@ -22,21 +22,21 @@ def axis_visualize(ax, axisnum=2, linewidth=3, linestyle='-'):
         x_bound1, x_bound2 = ax.get_xbound()
 
     if axisnum ==3:
-        if x_bound1 <= 0 and x_bound2 >= 0:
-            if y_bound1 <= 0 and y_bound2 >= 0:
+        if x_bound1 <= 0 <= x_bound2:
+            if y_bound1 <= 0 <= y_bound2:
                 line_z = np.zeros([100, 3])
                 line_z[:, 0] = np.zeros([100])
                 line_z[:, 1] = np.zeros([100])
                 line_z[:, 2] = np.linspace(z_bound1, z_bound2, 100, endpoint=True)
                 ax.plot(line_z[:, 0], line_z[:, 1], line_z[:, 2], linewidth=linewidth, c='r', linestyle=linestyle, label='z-axis')
-            if z_bound1 <= 0 and z_bound2 >= 0:
+            if z_bound1 <= 0 <= z_bound2:
                 line_y = np.zeros([100, 3])
                 line_y[:, 0] = np.zeros([100])
                 line_y[:, 1] = np.linspace(y_bound1, y_bound2, 100, endpoint=True)
                 line_y[:, 2] = np.zeros([100])
                 ax.plot(line_y[:, 0], line_y[:, 1], line_y[:, 2], linewidth=linewidth, c='r', linestyle=linestyle, label='y-axis')
-        if y_bound1 <= 0 and y_bound2 >= 0:
-            if z_bound1 <= 0 and z_bound2 >= 0:
+        if y_bound1 <= 0 <= y_bound2:
+            if z_bound1 <= 0 <= z_bound2:
                 line_x = np.zeros([100, 3])
                 line_x[:, 0] = np.linspace(x_bound1, x_bound2, 100, endpoint=True)
                 line_x[:, 1] = np.zeros([100])
@@ -44,11 +44,11 @@ def axis_visualize(ax, axisnum=2, linewidth=3, linestyle='-'):
                 ax.plot(line_x[:, 0], line_x[:, 1], line_x[:, 2], linewidth=linewidth, c='r', linestyle=linestyle, label='x-axis')
 
     if axisnum ==2:
-        if x_bound1 <= 0 and x_bound2 >= 0:
+        if x_bound1 <= 0 <= x_bound2:
             line_y = np.zeros([100, 2])
             line_y[:, 1] = np.linspace(y_bound1, y_bound2, 100, endpoint=True)
             ax.plot(line_y[:, 0], line_y[:, 1], linewidth=linewidth, c='r', linestyle=linestyle, label='y-axis')
-        if y_bound1 <= 0 and y_bound2 >= 0:
+        if y_bound1 <= 0 <= y_bound2:
             line_x = np.zeros([100, 2])
             line_x[:, 0] = np.linspace(x_bound1, x_bound2, 100, endpoint=True)
             ax.plot(line_x[:, 0], line_x[:, 1], linewidth=linewidth, c='r', linestyle=linestyle, label='x-axis')
@@ -86,13 +86,13 @@ def diskgif(size_option=None, iteration=100000, frameduration=1000, figdata=None
 
 
 def Plot_mesh(net, mesh1, mesh2, linecolor='k', linewidth=0.5):
-    '''
+    """
     Datatype:
     net -> torch.nn
     mesh1, mesh2 -> list
     Return:
     None
-    '''
+    """
 
     for xp in mesh1:
         for j in range(len(mesh2)-1):

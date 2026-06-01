@@ -1,11 +1,10 @@
 import torch
 import sympy
-import time
 from TopoDataSyn import version_register
 
 class version_info(version_register):
     def __init__(self):
-        super().__init__(timeversion='260429-11:16')
+        super().__init__(timeversion='260601-15:56')
 
 # 自定义带可学习参数的激活函数 (已修正权重范围限制)
 class PELU(torch.nn.Module):
@@ -259,4 +258,85 @@ class Project_ResNet_spectral_norm(torch.nn.Module):
                     block.weight = self.proj_fn(block.weight)
 
 
+def Affine_Procrustes(X: torch.Tensor, Y: torch.Tensor):
+    """
+    Solve the affine least-squares problem
 
+        min_{W, B} || W X + B 1^T - Y ||_F^2
+
+    where X, Y are point sets with shape (d, n), i.e.,
+    each column is one point.
+
+    Parameters
+    ----------
+    X : torch.Tensor
+        Source point set, shape (d, n).
+    Y : torch.Tensor
+        Target point set, shape (d, n).
+
+    Returns
+    -------
+    W : torch.Tensor
+        Optimal linear part, shape (d, d).
+    B : torch.Tensor
+        Optimal translation vector, shape (d, 1).
+    frob_norm : torch.Tensor
+        Frobenius norm || W X + B 1^T - Y ||_F.
+    frob_norm_sq : torch.Tensor
+        Squared Frobenius norm || W X + B 1^T - Y ||_F^2.
+
+    Example
+    ---------
+torch.manual_seed(0)
+
+d = 3
+n = 20
+
+X = torch.randn(d, n)
+
+W_true = torch.tensor([
+    [2.0, 0.5, 0.0],
+    [0.0, 1.5, -0.3],
+    [0.2, 0.0, 1.0],
+])
+
+B_true = torch.tensor([[1.0], [-2.0], [0.5]])
+
+Y = W_true @ X + B_true
+
+W_hat, B_hat, frob_norm, frob_norm_sq = affine_procrustes(X, Y)
+    """
+
+    if X.ndim != 2 or Y.ndim != 2:
+        raise ValueError("X and Y must be 2D tensors with shape (d, n).")
+
+    if X.shape != Y.shape:
+        raise ValueError(f"X and Y must have the same shape, got {X.shape} and {Y.shape}.")
+
+    d, n = X.shape
+
+    if n == 0:
+        raise ValueError("X and Y must contain at least one point.")
+
+    # Compute centroids
+    x_bar = X.mean(dim=1, keepdim=True)  # shape (d, 1)
+    y_bar = Y.mean(dim=1, keepdim=True)  # shape (d, 1)
+
+    # Center the point sets
+    X_c = X - x_bar
+    Y_c = Y - y_bar
+
+    # Solve W X_c ≈ Y_c.
+    # The Moore-Penrose pseudoinverse handles both full-rank and rank-deficient cases.
+    W = Y_c @ torch.linalg.pinv(X_c)
+
+    # Optimal translation
+    B = y_bar - W @ x_bar
+
+    # Residual
+    residual = W @ X + B - Y
+
+    frob_norm = torch.linalg.norm(residual, ord="fro")
+    frob_norm_sq = frob_norm ** 2
+
+    return W, B, frob_norm, frob_norm_sq
