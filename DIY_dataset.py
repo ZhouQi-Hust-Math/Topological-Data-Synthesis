@@ -2,7 +2,7 @@ import warnings
 import numpy as np
 import torch
 import math
-from TopoDataSyn import version_register
+from TopoML import version_register
 
 
 torch.set_default_dtype(torch.float64)  # 精度默认为double类型

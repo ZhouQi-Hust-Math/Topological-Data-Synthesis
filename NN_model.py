@@ -2,7 +2,7 @@ import torch
 import time
 import math
 import numpy as np
-from TopoDataSyn import version_register
+from TopoML import version_register
 
 
 class version_info(version_register):

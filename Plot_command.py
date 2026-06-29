@@ -3,7 +3,7 @@ import torch
 import matplotlib.pyplot as plt
 import imageio.v2 as imageio
 import warnings
-from TopoDataSyn import version_register
+from TopoML import version_register
 
 
 class version_info(version_register):

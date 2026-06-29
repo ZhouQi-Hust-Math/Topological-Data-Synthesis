@@ -1,6 +1,6 @@
 import torch
 import sympy
-from TopoDataSyn import version_register
+from TopoML import version_register
 
 class version_info(version_register):
     def __init__(self):
@@ -247,7 +247,7 @@ class Project_ResNet_spectral_norm(torch.nn.Module):
         Apply spectral norm projection to all nn.Linear layers in model.
 
         Parameters:
-            ResNet: a torch.nn.Module containing Linear layers (defined as ResNet() in TopoDataSyn/NN_model.py).
+            ResNet: a torch.nn.Module containing Linear layers (defined as ResNet() in TopoML/NN_model.py).
 
         Returns:
             The same model, after in-place projection.
