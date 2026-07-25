@@ -5,11 +5,12 @@ __all__ = [
     'Plot_command',
 ]
 
-
+import torch
 from importlib import import_module
 import re
 from datetime import datetime
-
+import random
+import numpy as np
 
 # Please keep this list sorted
 assert __all__ == sorted(__all__)
@@ -98,3 +99,12 @@ class trainingconfig_ResNet:
         self.affine_open = affine_open
         self.netname = netname
         self.eps = eps
+
+def set_random_seed(seed: int = 42):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)

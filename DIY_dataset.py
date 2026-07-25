@@ -9,7 +9,7 @@ torch.set_default_dtype(torch.float64)  # 精度默认为double类型
 
 class version_info(version_register):
     def __init__(self):
-        super().__init__(timeversion='260522-22:30')
+        super().__init__(timeversion='260723-22:30')
 
 
 def make_disk_data(twist=2, sizepara=41):
@@ -210,25 +210,6 @@ def make_S1_data(r=1, sizepara=10000):
     print('数据集已生成，S1的r=%f' % r)
     return put, output, colors
 
-def make_polyline_data(tail=1, a=2, sizepara=1001):
-    put_np = np.linspace(start=0, stop=1, num=sizepara, endpoint=True).reshape(sizepara, 1)
-    output_np = np.zeros([sizepara, 2])
-    colors = np.linspace(start=0, stop=1, num=sizepara, endpoint=True).reshape(sizepara, 1)
-    t_list = np.linspace(start=0, stop=2 * tail+ 4 * a, num=sizepara, endpoint=True)
-    for index in range(sizepara):
-        t= t_list[index]
-        if 0 <= t < tail + a:
-            output_np[index, :] = [t - tail, 0]
-        elif tail + a <= t < tail + 2 * a:
-            output_np[index, :] = [a, t - (tail + a)]
-        elif tail + 2 * a <= t < tail + 3 * a:
-            output_np[index, :] = [tail + 3 * a - t, a]
-        elif tail + 3 * a <= t <= 2 * tail + 4 * a:
-            output_np[index, :] = [0, 4 * a + tail - t]
-    put = torch.tensor(put_np, dtype=torch.float64)
-    output = torch.tensor(output_np, dtype=torch.float64)
-    return put, output, colors
-
 def make_outrot_data(r1=1, r2=2, sizepara=101, rottheta=np.pi/3):
     # sizepara is the num of segments
 
@@ -412,6 +393,37 @@ def make_SmaleSphere_data(n_samples=10000, sndim=2, radius=5.0, extra_radius=Fal
     sphere2 = torch.tensor(data_sphere_reverse, dtype=torch.float64)
 
     return sphere1, sphere2, colors
+
+def make_polyline_data(points=[[0], [0]], per_num_points=100):
+    """Generate a piecewise-linear map from [0, 1] to a polyline.
+
+    The interval [i / num_segment, (i + 1) / num_segment] is mapped
+    linearly onto the segment from points[i] to points[i + 1].
+    """
+    points_array = np.asarray(points, dtype=np.float64)
+    if points_array.ndim != 2 or len(points_array) < 2:
+        raise ValueError('points必须是至少包含两个点的二维list')
+    if not isinstance(per_num_points, int) or per_num_points <= 0:
+        raise ValueError('per_num_points必须是正整数')
+
+    num_segment = len(points) - 1
+    parameter = np.linspace(0.0, 1.0, num_segment * per_num_points + 1, endpoint=True)
+    # t=1 belongs to the last segment; all other t values belong to
+    # segment floor(t * num_segment).
+    segment_index = np.minimum(
+        (parameter * num_segment).astype(int),
+        num_segment - 1,
+    )
+    local_parameter = parameter * num_segment - segment_index
+    polyline = (
+        (1.0 - local_parameter[:, None]) * points_array[segment_index]
+        + local_parameter[:, None] * points_array[segment_index + 1]
+    )
+
+    put = torch.tensor(parameter[:, None], dtype=torch.float64)
+    output = torch.tensor(polyline, dtype=torch.float64)
+    colors = parameter[:, None]
+    return put, output, colors
 
 if __name__ == '__main__':
     print('最新更改时间版本：%s' % version_info().get_timeversion())
