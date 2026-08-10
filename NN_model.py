@@ -7,7 +7,7 @@ from TopoML import version_register
 
 class version_info(version_register):
     def __init__(self):
-        super().__init__(timeversion='260429-10:28')
+        super().__init__(timeversion='260806-15:25')
 
 
 torch.set_default_dtype(torch.float64)  # 精度默认为double类型
@@ -107,24 +107,24 @@ def tensor_select_index(trainset=None, testset=None):
 
 
 class building_resblock(torch.nn.Module):
-    def __init__(self, width=3, blockwidth=1, acf=[torch.nn.ELU()], batchnorm1d=False):
+    def __init__(self, width=3, innerwidth=1, acf=[torch.nn.ELU()], batchnorm1d=False):
         super(building_resblock, self).__init__()
-        self.model = self._make_block(width=width, blockwidth=blockwidth, acf=acf, batchnorm1d=batchnorm1d)
+        self.model = self._make_block(width=width, innerwidth=innerwidth, acf=acf, batchnorm1d=batchnorm1d)
 
-    def _make_block(self, width=2, blockwidth=1, acf=[torch.nn.ELU()], batchnorm1d=False):
+    def _make_block(self, width=2, innerwidth=1, acf=[torch.nn.ELU()], batchnorm1d=False):
         if not isinstance(acf, list):
             acf = [acf]
-        layers = [torch.nn.Linear(width, blockwidth), acf[0]]
+        layers = [torch.nn.Linear(width, innerwidth), acf[0]]
         if batchnorm1d:
-            layers.append(torch.nn.BatchNorm1d(blockwidth, affine=False))
+            layers.append(torch.nn.BatchNorm1d(innerwidth, affine=False))
 
         for i in range(len(acf) - 1):  # 创建额外的中间层
-            layers.append(torch.nn.Linear(blockwidth, blockwidth))
+            layers.append(torch.nn.Linear(innerwidth, innerwidth))
             layers.append(acf[i + 1])
             if batchnorm1d:
-                layers.append(torch.nn.BatchNorm1d(blockwidth, affine=False))
+                layers.append(torch.nn.BatchNorm1d(innerwidth, affine=False))
 
-        layers.append(torch.nn.Linear(blockwidth, width))
+        layers.append(torch.nn.Linear(innerwidth, width))
         return torch.nn.Sequential(*layers)
 
     def forward(self, x):
@@ -136,7 +136,7 @@ class building_resblock(torch.nn.Module):
 
 
 class ResNet(torch.nn.Module):
-    def __init__(self, width=3, w_in=3, w_out=2, acf=[torch.nn.ELU()], blocknum=1, blockwidth=1, blockdepth=2, affine_layer=False, batchnorm1d=False):
+    def __init__(self, width=3, w_in=3, w_out=2, acf=[torch.nn.ELU()], blocknum=1, innerwidth=1, blockdepth=2, affine_layer=False, batchnorm1d=False):
         super(ResNet, self).__init__()
         if isinstance(acf, list):
             acf=acf
@@ -148,7 +148,7 @@ class ResNet(torch.nn.Module):
         self.net1 = torch.nn.Sequential(
             torch.nn.Linear(w_in, width),
         )
-        self.blocks = self._make_layer(width=width, acf=acf, blockwidth=blockwidth, blocknum=blocknum, blockdepth=blockdepth,
+        self.blocks = self._make_layer(width=width, acf=acf, innerwidth=innerwidth, blocknum=blocknum, blockdepth=blockdepth,
                                        affine_layer=affine_layer, batchnorm1d=batchnorm1d)
         self.net2 = torch.nn.Sequential(
             torch.nn.Linear(width, w_out),
@@ -156,10 +156,10 @@ class ResNet(torch.nn.Module):
         if batchnorm1d:
             self.net2.append(torch.nn.BatchNorm1d(w_out, affine=False))
 
-    def _make_layer(self, width=3, acf=[torch.nn.ELU()], blocknum=1, blockwidth=1, blockdepth=2, affine_layer=True, batchnorm1d=False):
+    def _make_layer(self, width=3, acf=[torch.nn.ELU()], blocknum=1, innerwidth=1, blockdepth=2, affine_layer=True, batchnorm1d=False):
         layers = []
         for i in range(blocknum):
-            layers.append(building_resblock(width=width, blockwidth=blockwidth,
+            layers.append(building_resblock(width=width, innerwidth=innerwidth,
                                             acf=acf[blockdepth * i : blockdepth * (i+1)], batchnorm1d=batchnorm1d))
             if affine_layer and i != blocknum-1:
                 layers.append(torch.nn.Linear(width, width))
@@ -173,8 +173,8 @@ class ResNet(torch.nn.Module):
 
 
 class HomoResNet(ResNet):
-    def __init__(self, width=3, w_in=3, w_out=2, acf=[torch.nn.ELU()], blocknum=1, blockwidth=1, blockdepth=2, affine_layer=False, batchnorm1d=False):
-        super(HomoResNet, self).__init__(width=width, w_in=w_in, w_out=w_out, acf=acf, blocknum=blocknum, blockwidth=blockwidth,
+    def __init__(self, width=3, w_in=3, w_out=2, acf=[torch.nn.ELU()], blocknum=1, innerwidth=1, blockdepth=2, affine_layer=False, batchnorm1d=False):
+        super(HomoResNet, self).__init__(width=width, w_in=w_in, w_out=w_out, acf=acf, blocknum=blocknum, innerwidth=innerwidth,
                                          blockdepth=blockdepth, affine_layer=affine_layer, batchnorm1d=batchnorm1d)
 
     def forward(self, x):

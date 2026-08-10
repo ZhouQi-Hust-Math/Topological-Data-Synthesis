@@ -88,10 +88,10 @@ class trainingconfig_MLP:
 
 
 class trainingconfig_ResNet:
-    def __init__(self, width:int=2, bwidth:int=2, bdepth:int=1, maxepoch:int=10, iteration:int=1000000, frameduration:int=1000,
+    def __init__(self, width:int=2, innerwidth:int=2, bdepth:int=1, maxepoch:int=10, iteration:int=1000000, frameduration:int=1000,
                  affine_open:bool=False, netname:str='ELU', eps:float=5e-4):
         self.width = width
-        self.bwidth = bwidth
+        self.innerwidth = innerwidth
         self.bdepth = bdepth
         self.maxepoch = maxepoch
         self.iteration = iteration
