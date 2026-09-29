@@ -183,12 +183,13 @@ class HomoResNet(ResNet):
 
 
 def Net_train(Net, train_loader, temp_loss=np.inf, device='cpu', loss_fn=torch.nn.MSELoss(reduction='mean'),
-              proj_fn=None, maxepoch=10, iteration = 2000000, frameduration = 1000, eps=5e-5,
+              proj_fn=None, maxepoch=10, iteration = 1000000, frameduration = 1000, eps=5e-5, learn_rate_para=[1e-4, 0.5e-5],
               printstr='-', modelsavepath='-'):
     Net.to(device)
     start_time = time.time()
+    assert learn_rate_para[0] - (maxepoch-1)*learn_rate_para[1]>0
     for epoch in range(maxepoch):
-        learn_rate = 1e-4 - epoch * 0.5e-5
+        learn_rate = learn_rate_para[0] - epoch * learn_rate_para[1]
         opt_s = torch.optim.Adam(params=Net.parameters(), lr=learn_rate)
         for idx, (Input, output) in enumerate(train_loader):  # 对数据集分批读取
             Input = Input.to(device)
