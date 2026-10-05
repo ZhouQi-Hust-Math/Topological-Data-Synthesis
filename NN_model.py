@@ -140,10 +140,10 @@ class ResNet(torch.nn.Module):
         super(ResNet, self).__init__()
         if isinstance(acf, list):
             acf=acf
-            print(acf)
+            print('激活函数为:', acf)
         elif isinstance(acf, torch.nn.Module):
             acf=[acf for k in range(blocknum*blockdepth)]
-            print(acf)
+            print('激活函数为:', acf)
         assert len(acf) == blocknum*blockdepth and blocknum>=1 and blockdepth>=1
         self.net1 = torch.nn.Sequential(
             torch.nn.Linear(w_in, width),
