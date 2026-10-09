@@ -1,4 +1,6 @@
 import torch
+from copy import deepcopy
+from numbers import Integral
 import time
 import math
 import numpy as np
@@ -7,19 +9,42 @@ from TopoML import version_register
 
 class version_info(version_register):
     def __init__(self):
-        super().__init__(timeversion='260806-15:25')
+        super().__init__(timeversion='261006-19:26')
 
 
 torch.set_default_dtype(torch.float64)  # 精度默认为double类型
 
+def _activation_instances(acf, count, share_acf=False):
+    """Copy each activation slot independently unless sharing is explicit.
+
+    None means ELU. A module is broadcast; a list/tuple must have exactly
+    count entries. share_acf=True preserves the supplied object identities,
+    including partial sharing in a sequence and sharing between networks.
+    Copies preserve configuration, parameters and buffers (no reinitialization).
+    """
+    if acf is None:
+        acf = torch.nn.ELU()
+    if isinstance(acf, torch.nn.Module):
+        activations = [acf] * count
+    elif isinstance(acf, (list, tuple)):
+        if len(acf) != count:
+            raise ValueError(f"acf must contain {count} modules, got {len(acf)}")
+        activations = list(acf)
+    else:
+        raise TypeError("acf must be None, a torch.nn.Module, or a list/tuple of modules")
+    if not all(isinstance(a, torch.nn.Module) for a in activations):
+        raise TypeError("every acf entry must be a torch.nn.Module")
+    return activations if share_acf else [deepcopy(a) for a in activations]
+
+
 class MLP(torch.nn.Module):
-    def __init__(self, width=2, depth=2, w_in=2, w_out=2, acf=torch.nn.ELU(), layer=None, batchnorm1d=False):
+    def __init__(self, width=2, depth=2, w_in=2, w_out=2, acf=None, layer=None, batchnorm1d=False, *, share_acf=False):
         super(MLP, self).__init__()
         if layer is None and depth >=1:
             layer = [width for i in range(depth)]
         elif layer is None and depth == 0:
             layer = [width]
-        self.net1 = self._make_layer(w_in=w_in, depth=depth, acf=acf, layer=layer, batchnorm1d=batchnorm1d)
+        self.net1 = self._make_layer(w_in=w_in, depth=depth, acf=acf, layer=layer, batchnorm1d=batchnorm1d, share_acf=share_acf)
         self.net2 = torch.nn.Sequential(
             torch.nn.Linear(layer[-1], w_out),
         )
@@ -29,7 +54,9 @@ class MLP(torch.nn.Module):
         self.width = width
         self.depth = depth
 
-    def _make_layer(self, w_in=2, depth=1, acf=torch.nn.ELU(), layer=None, batchnorm1d=False):
+    def _make_layer(self, w_in=2, depth=1, acf=None, layer=None, batchnorm1d=False, *, share_acf=False):
+        count = int(depth >= 1) + len(layer) - 1
+        acf = _activation_instances(acf, count, share_acf)
         layers = []
         if isinstance(acf, list) and depth >=1:
             layers = [torch.nn.Linear(w_in, layer[0]), acf[0]]
@@ -53,8 +80,8 @@ class MLP(torch.nn.Module):
         return x
 
 class MLPpre(MLP):
-    def __init__(self, width=2, depth=2, w_in=2, w_out=2, acf=torch.nn.ELU(), layer=None):
-        super(MLPpre, self).__init__(width=width, depth=depth, w_in=w_in, w_out=w_out, acf=acf, layer=layer)
+    def __init__(self, width=2, depth=2, w_in=2, w_out=2, acf=None, layer=None, *, share_acf=False):
+        super(MLPpre, self).__init__(width=width, depth=depth, w_in=w_in, w_out=w_out, acf=acf, layer=layer, share_acf=share_acf)
 
     def forward(self, x):
         x = self.net1(x)
@@ -107,13 +134,15 @@ def tensor_select_index(trainset=None, testset=None):
 
 
 class building_resblock(torch.nn.Module):
-    def __init__(self, width=3, innerwidth=1, acf=[torch.nn.ELU()], batchnorm1d=False):
+    def __init__(self, width=3, innerwidth=1, acf=None, batchnorm1d=False, *, share_acf=False):
         super(building_resblock, self).__init__()
+        count = len(acf) if isinstance(acf, (list, tuple)) else 1
+        if count < 1:
+            raise ValueError("a residual block needs at least one activation")
+        acf = _activation_instances(acf, count, share_acf)
         self.model = self._make_block(width=width, innerwidth=innerwidth, acf=acf, batchnorm1d=batchnorm1d)
 
-    def _make_block(self, width=2, innerwidth=1, acf=[torch.nn.ELU()], batchnorm1d=False):
-        if not isinstance(acf, list):
-            acf = [acf]
+    def _make_block(self, width, innerwidth, acf, batchnorm1d=False):
         layers = [torch.nn.Linear(width, innerwidth), acf[0]]
         if batchnorm1d:
             layers.append(torch.nn.BatchNorm1d(innerwidth, affine=False))
@@ -136,15 +165,13 @@ class building_resblock(torch.nn.Module):
 
 
 class ResNet(torch.nn.Module):
-    def __init__(self, width=3, w_in=3, w_out=2, acf=[torch.nn.ELU()], blocknum=1, innerwidth=1, blockdepth=2, affine_layer=False, batchnorm1d=False):
+    def __init__(self, width=3, w_in=3, w_out=2, acf=None, blocknum=1, innerwidth=1, blockdepth=2, affine_layer=False, batchnorm1d=False, *, share_acf=False):
         super(ResNet, self).__init__()
-        if isinstance(acf, list):
-            acf=acf
-            print('激活函数为:', acf)
-        elif isinstance(acf, torch.nn.Module):
-            acf=[acf for k in range(blocknum*blockdepth)]
-            print('激活函数为:', acf)
-        assert len(acf) == blocknum*blockdepth and blocknum>=1 and blockdepth>=1
+        for name, value in (("blocknum", blocknum), ("blockdepth", blockdepth)):
+            if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
+                raise ValueError(f"{name} must be a positive integer")
+        acf = _activation_instances(acf, blocknum * blockdepth, share_acf)
+        print('激活函数为:', acf)
         self.net1 = torch.nn.Sequential(
             torch.nn.Linear(w_in, width),
         )
@@ -156,11 +183,11 @@ class ResNet(torch.nn.Module):
         if batchnorm1d:
             self.net2.append(torch.nn.BatchNorm1d(w_out, affine=False))
 
-    def _make_layer(self, width=3, acf=[torch.nn.ELU()], blocknum=1, innerwidth=1, blockdepth=2, affine_layer=True, batchnorm1d=False):
+    def _make_layer(self, width, acf, blocknum=1, innerwidth=1, blockdepth=2, affine_layer=True, batchnorm1d=False):
         layers = []
         for i in range(blocknum):
             layers.append(building_resblock(width=width, innerwidth=innerwidth,
-                                            acf=acf[blockdepth * i : blockdepth * (i+1)], batchnorm1d=batchnorm1d))
+                                            acf=acf[blockdepth * i : blockdepth * (i+1)], batchnorm1d=batchnorm1d, share_acf=True))
             if affine_layer and i != blocknum-1:
                 layers.append(torch.nn.Linear(width, width))
         return torch.nn.Sequential(*layers)  # 将列表解码
@@ -173,9 +200,9 @@ class ResNet(torch.nn.Module):
 
 
 class HomoResNet(ResNet):
-    def __init__(self, width=3, w_in=3, w_out=2, acf=[torch.nn.ELU()], blocknum=1, innerwidth=1, blockdepth=2, affine_layer=False, batchnorm1d=False):
+    def __init__(self, width=3, w_in=3, w_out=2, acf=None, blocknum=1, innerwidth=1, blockdepth=2, affine_layer=False, batchnorm1d=False, *, share_acf=False):
         super(HomoResNet, self).__init__(width=width, w_in=w_in, w_out=w_out, acf=acf, blocknum=blocknum, innerwidth=innerwidth,
-                                         blockdepth=blockdepth, affine_layer=affine_layer, batchnorm1d=batchnorm1d)
+                                         blockdepth=blockdepth, affine_layer=affine_layer, batchnorm1d=batchnorm1d, share_acf=share_acf)
 
     def forward(self, x):
         x = self.blocks(x)
